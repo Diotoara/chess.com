@@ -27,7 +27,7 @@ export class Game {
     this.createBoard();
   }
 
-  createBoard() {
+  private createBoard() {
     this.board = [
       [
         { type: "rook", color: "black" },
@@ -76,7 +76,9 @@ export class Game {
     ];
   }
 
-  parseSquare(square: string): { row: number; col: number } | undefined {
+  private parseSquare(
+    square: string,
+  ): { row: number; col: number } | undefined {
     if (!(typeof square === "string") || square.length != 2) return;
     const coloumn = square[0]?.toLowerCase();
     const rank = square[1];
@@ -92,6 +94,48 @@ export class Game {
     }
     const row: number = 8 - Number(rank);
     return { row, col };
+  }
+
+  private isValidPawnMove(
+    from: { row: number; col: number },
+    to: { row: number; col: number },
+    piece: Piece,
+    dest: Piece | null | undefined,
+  ): boolean {
+    const dir = piece.color === "black" ? 1 : -1;
+    const initRow = piece.color === "black" ? 1 : 6;
+    const rowsMoved = to.row - from.row;
+    const colMoved = to.col - from.col;
+
+    //1 sqr up
+    if (rowsMoved === dir && !dest && colMoved === 0) {
+      return true;
+    }
+
+    //2 begin push
+    if (
+      rowsMoved === 2 * dir &&
+      colMoved === 0 &&
+      from.row === initRow &&
+      !dest
+    ) {
+      const midRow = this.board[from.row + dir];
+      if (midRow && !midRow[from.col]) {
+        return true;
+      }
+    }
+
+    //3 dignl cut
+    if (
+      rowsMoved === dir &&
+      Math.abs(colMoved) == 1 &&
+      dest &&
+      dest.color !== piece.color
+    ) {
+      return true;
+    }
+
+    return false;
   }
 
   makeMove(socket: WebSocket, move: Move) {
@@ -110,10 +154,18 @@ export class Game {
     let dest = toRow[to.col];
     if (!piece || piece.color !== turn) return;
 
-    if (!dest || dest.color !== turn) {
+    if (dest && dest.color === turn) return;
+
+    let legal = false;
+    if (piece.type === "pawn") {
+      legal = this.isValidPawnMove(from, to, piece, dest);
+    }
+    if (legal) {
       toRow[to.col] = piece;
       fromRow[from.col] = null;
       this.moves.push(move);
+      console.log("moves: ", this.moves);
     }
+    return;
   }
 }
