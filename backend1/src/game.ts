@@ -15,14 +15,13 @@ type Move = {
 export class Game {
   public player1;
   public player2;
-  private board: (Piece | null)[][];
-  private moves: string[];
+  private board: (Piece | null)[][] = [];
+  private moves: Move[];
   private startTime: Date;
 
   constructor(player1: WebSocket, player2: WebSocket) {
-    this.player1 = player1;
-    this.player2 = player2;
-    this.board = [[]];
+    this.player1 = player1; //white
+    this.player2 = player2; //black
     this.moves = [];
     this.startTime = new Date();
     this.createBoard();
@@ -77,15 +76,16 @@ export class Game {
     ];
   }
 
-  parseSqaure(square: string) {
+  parseSquare(square: string): { row: number; col: number } | undefined {
     if (!(typeof square === "string") || square.length != 2) return;
     const coloumn = square[0]?.toLowerCase();
     const rank = square[1];
 
     if (!coloumn || !"abcdefgh".includes(coloumn)) {
+      //can be optimised later as directly do indexat(coloumn) to get the col.
       return;
     }
-    const col = coloumn.charCodeAt(0) - "a".charCodeAt(0); // guaranteed 0..7
+    const col = coloumn.charCodeAt(0) - "a".charCodeAt(0);
 
     if (!rank || !"12345678".includes(rank)) {
       return;
@@ -95,8 +95,25 @@ export class Game {
   }
 
   makeMove(socket: WebSocket, move: Move) {
-    //which  player turn? -> check from moves array
-    //player 1 doesnt move player 2 peice
-    //piece present on source square, and no piece of own color on destination square
+    const from = this.parseSquare(move.from);
+    const to = this.parseSquare(move.to);
+    if (!from || !to || (from.row === to.row && from.col === to.col)) return;
+    const turn: Color = this.moves.length % 2 === 0 ? "white" : "black";
+
+    const expectedSocket = turn === "white" ? this.player1 : this.player2;
+    if (expectedSocket !== socket) return;
+
+    const fromRow = this.board[from.row];
+    const toRow = this.board[to.row];
+    if (!fromRow || !toRow) return;
+    let piece = fromRow[from.col];
+    let dest = toRow[to.col];
+    if (!piece || piece.color !== turn) return;
+
+    if (!dest || dest.color !== turn) {
+      toRow[to.col] = piece;
+      fromRow[from.col] = null;
+      this.moves.push(move);
+    }
   }
 }
