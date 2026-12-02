@@ -125,7 +125,7 @@ export class Game {
       }
     }
 
-    //3 dignl cut
+    //1 dignl cut
     if (
       rowsMoved === dir &&
       Math.abs(colMoved) == 1 &&
@@ -138,7 +138,47 @@ export class Game {
     return false;
   }
 
-  makeMove(socket: WebSocket, move: Move) {
+  private isValidKnightMove(
+    from: { row: number; col: number },
+    to: { row: number; col: number },
+  ): boolean {
+    const rowsMoved = Math.abs(to.row - from.row);
+    const colMoved = Math.abs(to.col - from.col);
+
+    if (
+      (rowsMoved === 1 && colMoved === 2) ||
+      (rowsMoved === 2 && colMoved === 1)
+    ) {
+      return true;
+    }
+    return false;
+  }
+
+  private isValidRookMove(
+    from: { row: number; col: number },
+    to: { row: number; col: number },
+  ): boolean {
+    const rowsMoved = to.row - from.row;
+    const colMoved = to.col - from.col;
+    if ((rowsMoved && !colMoved) || (!rowsMoved && colMoved)) {
+      const movement = !colMoved ? rowsMoved : colMoved;
+      let step = movement * -1 > 0 ? -1 : 1;
+      let a = step;
+      while (Math.abs(a) < Math.abs(movement)) {
+        if (
+          (!colMoved && this.board[from.row + a]?.[from.col] !== null) ||
+          (!rowsMoved && this.board[from.row]?.[from.col + a] !== null)
+        ) {
+          return false;
+        }
+        a += step;
+      }
+      return true;
+    }
+    return false;
+  }
+
+  public makeMove(socket: WebSocket, move: Move) {
     const from = this.parseSquare(move.from);
     const to = this.parseSquare(move.to);
     if (!from || !to || (from.row === to.row && from.col === to.col)) return;
@@ -159,6 +199,12 @@ export class Game {
     let legal = false;
     if (piece.type === "pawn") {
       legal = this.isValidPawnMove(from, to, piece, dest);
+    }
+    if (piece.type === "knight") {
+      legal = this.isValidKnightMove(from, to);
+    }
+    if (piece.type === "rook") {
+      legal = this.isValidRookMove(from, to);
     }
     if (legal) {
       toRow[to.col] = piece;
